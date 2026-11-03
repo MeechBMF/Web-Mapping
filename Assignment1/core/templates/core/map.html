@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Cycle Crazy</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+  <style>
+    body { margin:0; display:flex; height:100vh; font:14px system-ui, sans-serif; }
+    aside { width:320px; padding:14px; overflow-y:auto; border-right:1px solid #ccc; }
+    #map { flex:1; }
+    h1 { font-size:18px; margin:0 0 6px; }
+    h2 { font-size:15px; margin:18px 0 6px; }
+    h3 { font-size:13px; margin:10px 0 2px; text-transform:capitalize; }
+    ul { margin:0; padding-left:18px; }
+    label { display:block; margin:6px 0 2px; }
+    select, textarea, input[type=range] { width:100%; box-sizing:border-box; }
+    .row { display:flex; gap:8px; }
+    .row > div { flex:1; }
+    .dot { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:6px; }
+    .pin { width:24px; height:24px; border-radius:6px; color:#fff; font:700 13px/24px system-ui; text-align:center; border:2px solid #fff; box-sizing:border-box; }
+    .pin.parking { background:#2563eb; } .pin.repair { background:#059669; }
+    #msg { margin-top:8px; color:#b91c1c; }
+    @media (max-width:800px) { body { flex-direction:column-reverse; } aside { width:auto; height:45%; } #map { height:55%; flex:none; } }
+  </style>
+</head>
+<body data-auth="{{ user.is_authenticated|yesno:'true,false' }}">
+{% csrf_token %}
+
+<aside>
+  <h1>Cycle Crazy</h1>
+  {% if user.is_authenticated %}
+    Signed in as <b>{{ user.get_username }}</b>
+    <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button>Log out</button></form>
+  {% else %}
+    <a href="{% url 'login' %}?next=/">Log in</a> · <a href="{% url 'register' %}">Register</a>
+  {% endif %}
+
+  <h2>1. Find nearby cycle lanes</h2>
+  <p>Click on the map to find different types of lanes nearby and other ammenities for cyclist.</p>
+  <label for="radius">Radius: <b id="rOut">500 m</b></label>
+  <input id="radius" type="range" min="100" max="5000" step="100" value="500">
+  <div id="results"></div>
+
+  <h2>2. Hazard Filters</h2>
+  <div class="row">
+    <div>
+      <label for="fType">Type</label>
+      <select id="fType">
+        <option value="">All</option>
+        <option>Pothole</option><option>Flooding</option><option>Roadworks</option>
+        <option>Icy roads</option><option>Livestock</option><option>Other</option>
+      </select>
+    </div>
+    <div>
+      <label for="fSev">Severity</label>
+      <select id="fSev"><option value="">Any</option><option>1</option><option>2</option><option>3</option></select>
+    </div>
+  </div>
+
+  <h2>3. Create a hazard report</h2>
+  <button id="btnReport">Report a hazard</button>
+  <form id="reportForm" hidden>
+    <p id="where">Click a point on the map.</p>
+    <label for="rType">Type</label>
+    <select id="rType"><option>Pothole</option><option>Flooding</option><option>Roadworks</option><option>Icy roads</option><option>Livestock</option><option>Other</option></select>
+    <label for="rSev">Severity</label>
+    <select id="rSev"><option value="1">1.Low Risk</option><option value="2" selected>2.Medium Risk</option><option value="3">3. Highly Dangerous</option></select>
+    <label for="rDesc">Description</label>
+    <textarea id="rDesc" required></textarea>
+    <button type="submit">Submit</button>
+  </form>
+  <div id="msg"></div>
+
+  <h2>Legend</h2>
+  <div><span class="dot" style="background:#eab308"></span>Hazard, severity 1</div>
+  <div><span class="dot" style="background:#f97316"></span>Hazard, severity 2</div>
+  <div><span class="dot" style="background:#dc2626"></span>Hazard, severity 3</div>
+  <div><span class="dot" style="background:#16a34a"></span>Cycle lane</div>
+  <div><span class="pin parking" style="display:inline-block">P</span> Bike parking</div>
+  <div><span class="pin repair" style="display:inline-block">R</span> Repair shop</div>
+</aside>
+
+<div id="map"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const AUTH = document.body.dataset.auth === 'true';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const km = (m) => (m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(2) + ' km');
+const name = (p) => esc((p.name || '').replace('[TEST] ', ''));
+const feats = (d) => d.features || (d.results && d.results.features) || [];
+
+async function get(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+const map = L.map('map', { maxZoom: 19 }).setView([53.3472, -6.2592], 14);
+
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, referrerPolicy: 'origin',
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+
+const cyclosm = L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', {
+  maxZoom: 19, subdomains: 'abc', referrerPolicy: 'origin',
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | <a href="https://www.cyclosm.org">CyclOSM</a>'
+});
+
+const groups = {
+  lanes: L.layerGroup().addTo(map),
+  hazards: L.layerGroup().addTo(map),
+  parking: L.layerGroup().addTo(map),
+  repair: L.layerGroup().addTo(map),
+  found: L.layerGroup().addTo(map)
+};
+
+L.control.layers(
+  { 'OpenStreetMap': osm, 'CyclOSM (cycling map)': cyclosm },
+  { 'Cycle lanes': groups.lanes, 'Hazards': groups.hazards, 'Bike parking': groups.parking, 'Repair shops': groups.repair }
+).addTo(map);
+
+const SEV_COLOR = { 1: '#eab308', 2: '#f97316', 3: '#dc2626' };
+
+const popups = {
+  lanes: (p) => '<b>' + name(p) + '</b><br>' + esc(p.lane_type) + ' · ' + km(p.distance || 0),
+  parking: (p) => '<b>' + (name(p) || 'Bike parking') + '</b><br>Covered: ' + (p.covered ? 'yes' : 'no') + ' · Fee: ' + (p.fee ? 'yes' : 'no'),
+  repair: (p) => '<b>' + name(p) + '</b><br>Pump: ' + (p.bike_pump ? 'yes' : 'no') + ' · Chain tool: ' + (p.bike_chain ? 'yes' : 'no'),
+  hazards: (p) => '<b>' + esc(p.hazard_type) + '</b> (severity ' + esc(p.severity_score) + ')<br>' + esc(p.description)
+};
+
+function pin(kind) {
+  return L.divIcon({ className: '', iconSize: [24, 24],
+    html: '<div class="pin ' + kind + '">' + (kind === 'parking' ? 'P' : 'R') + '</div>' });
+}
+
+function draw(kind, f, group, highlight) {
+  let layer;
+  if (kind === 'lanes') {
+    layer = L.geoJSON(f, { style: { color: highlight ? '#f59e0b' : '#16a34a', weight: highlight ? 7 : 4 } });
+  } else {
+    const lng = f.geometry.coordinates[0];
+    const lat = f.geometry.coordinates[1];
+    layer = kind === 'hazards'
+      ? L.circleMarker([lat, lng], { radius: 8, color: '#fff', weight: 2, fillOpacity: 0.95,
+                                     fillColor: SEV_COLOR[f.properties.severity_score] || '#666' })
+      : L.marker([lat, lng], { icon: pin(kind) });
+  }
+  return layer.bindPopup(popups[kind](f.properties)).addTo(group);
+}
+
+async function load(kind, url) {
+  const data = feats(await get(url));
+  groups[kind].clearLayers();
+  data.forEach((f) => draw(kind, f, groups[kind]));
+}
+
+const say = (text) => { $('#msg').textContent = text || ''; };
+
+function loadHazards() {
+  const q = new URLSearchParams();
+  if ($('#fType').value) q.set('type', $('#fType').value);
+  if ($('#fSev').value) q.set('severity', $('#fSev').value);
+  load('hazards', '/api/hazards/?' + q).catch((e) => say('Could not load hazards: ' + e.message));
+}
+function loadPoints() {
+  const c = map.getCenter().wrap();
+  const radius = Math.min(5000, Math.max(100, Math.round(c.distanceTo(map.getBounds().getNorthEast()))));
+  ['parking', 'repair'].forEach((kind) => {
+    load(kind, '/api/nearby/' + kind + '/?lat=' + c.lat + '&lng=' + c.lng + '&radius=' + radius)
+      .catch((e) => say('Could not load ' + kind + ': ' + e.message));
+  });
+}
+
+load('lanes', '/api/lanes/').catch((e) => say('Could not load lanes: ' + e.message));
+loadHazards();
+loadPoints();
+
+$('#fType').onchange = loadHazards;
+$('#fSev').onchange = loadHazards;
+
+let timer;
+map.on('moveend', () => { clearTimeout(timer); timer = setTimeout(loadPoints, 300); });
+
+$('#radius').oninput = () => { $('#rOut').textContent = km(+$('#radius').value); };
+
+async function search(latlng) {
+  const p = latlng.wrap();
+  const radius = +$('#radius').value;
+  groups.found.clearLayers();
+  L.circle(p, { radius: radius, weight: 1, color: '#2563eb' }).addTo(groups.found);
+
+  const q = 'lat=' + p.lat + '&lng=' + p.lng + '&radius=' + radius;
+  let html = '';
+  for (const kind of ['lanes', 'parking', 'repair']) {
+    try {
+      const found = feats(await get('/api/nearby/' + kind + '/?' + q));
+      html += '<h3>' + kind + ' (' + found.length + ')</h3><ul>' + found.map((f) => {
+        draw(kind, f, groups.found, true);
+        return '<li>' + name(f.properties) + ' – ' + km(f.properties.distance_m) + '</li>';
+      }).join('') + '</ul>';
+    } catch (e) {
+      html += '<p>' + kind + ': search failed (' + esc(e.message) + ')</p>';
+    }
+  }
+  $('#results').innerHTML = html;
+}
+
+let reporting = false;
+let spot = null;
+
+$('#btnReport').onclick = () => {
+  if (!AUTH) { location.href = '/accounts/login/?next=/'; return; }
+  reporting = !reporting;
+  $('#reportForm').hidden = !reporting;
+  say('');
+};
+
+map.on('click', (e) => {
+  if (reporting) {
+    spot = e.latlng.wrap();
+    $('#where').textContent = 'Location: ' + spot.lat.toFixed(5) + ', ' + spot.lng.toFixed(5);
+  } else {
+    search(e.latlng);
+  }
+});
+
+$('#reportForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  if (!spot) { say('Click the map first to choose the hazard location.'); return; }
+  const body = {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [spot.lng, spot.lat] },
+    properties: { hazard_type: $('#rType').value, severity_score: +$('#rSev').value, description: $('#rDesc').value }
+  };
+  const r = await fetch('/api/hazards/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+    body: JSON.stringify(body)
+  });
+  if (r.status === 201) {
+    say('Hazard reported. Thank you!');
+    $('#rDesc').value = '';
+    spot = null;
+    reporting = false;
+    $('#reportForm').hidden = true;
+    loadHazards();
+  } else {
+    say('Could not save (HTTP ' + r.status + '): ' + (await r.text()).slice(0, 200));
+  }
+};
+</script>
+</body>
+</html>

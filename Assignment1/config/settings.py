@@ -10,8 +10,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / '.env')  # harmless in Docker; useful for local runs
-
+load_dotenv(BASE_DIR / '.env') 
 
 def env_bool(name, default=False):
     return os.getenv(name, str(default)).lower() in ('1', 'true', 'yes')
@@ -21,17 +20,14 @@ def env_list(name, default=''):
     return [v.strip() for v in os.getenv(name, default).split(',') if v.strip()]
 
 
-# --- Core / security ---------------------------------------------------------
-SECRET_KEY = os.environ['DJANGO_SECRET_KEY']  # fail loudly if missing
+SECRET_KEY = os.environ['DJANGO_SECRET_KEY'] 
 DEBUG = env_bool('DJANGO_DEBUG', False)
-ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1')
+ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', ['localhost','127.0.0.1','web','nginx'])
 CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
-# Behind Nginx
 USE_X_FORWARDED_HOST = True
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-# HTTPS-only hardening: turn on with DJANGO_SECURE_SSL=True once you serve TLS
 SECURE_SSL = env_bool('DJANGO_SECURE_SSL', False)
 SECURE_SSL_REDIRECT = SECURE_SSL
 SESSION_COOKIE_SECURE = SECURE_SSL
@@ -42,7 +38,6 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 
 
-# --- Application definition --------------------------------------------------
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -50,7 +45,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'django.contrib.gis',   # GeoDjango (needs GDAL/GEOS, installed in the Dockerfile)
+    'django.contrib.gis',   
     'rest_framework',
     'core',
 ]
@@ -85,7 +80,6 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
-# --- Database (PostGIS) ------------------------------------------------------
 DATABASES = {
     'default': {
         'ENGINE': 'django.contrib.gis.db.backends.postgis',
@@ -98,7 +92,6 @@ DATABASES = {
 }
 
 
-# --- Password validation -----------------------------------------------------
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
@@ -107,15 +100,12 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# --- Internationalization ----------------------------------------------------
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 
 
-# --- Static & media (served by Nginx via shared volumes) ---------------------
-STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
@@ -123,5 +113,15 @@ MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
-# --- Email (5.1 uses EMAIL_BACKEND; MAILERS is a 6.x setting) ----------------
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/"
+
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
