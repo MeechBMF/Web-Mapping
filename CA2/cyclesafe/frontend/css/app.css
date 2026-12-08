@@ -1,0 +1,120 @@
+/* ==========================================================================
+   CycleSafe styles. Mobile-first: the map fills the screen and everything
+   else floats on top of it.
+   ========================================================================== */
+:root {
+  --brand: #14532d;
+  --brand-light: #22c55e;
+  --bar-h: 52px;
+  --nav-h: 64px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+#map {
+  position: absolute;
+  top: var(--bar-h);
+  bottom: calc(var(--nav-h) + var(--safe-bottom));
+  left: 0; right: 0;
+}
+
+/* ----- Top bar ----- */
+.app-bar {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--bar-h); z-index: 1000;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 1rem; background: var(--brand); color: #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / .25);
+}
+.brand { font-weight: 700; font-size: 1.15rem; letter-spacing: .02em; }
+
+/* ----- Banners ----- */
+.mode-hint, .ride-alert, .zoom-hint {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 1001;
+  max-width: 92vw; border-radius: 999px; box-shadow: 0 2px 8px rgb(0 0 0 / .3);
+}
+.mode-hint {
+  top: calc(var(--bar-h) + .5rem);
+  display: flex; gap: .75rem; align-items: center;
+  padding: .4rem .5rem .4rem 1rem; background: #1e293b; color: #fff;
+}
+.zoom-hint {
+  bottom: calc(var(--nav-h) + var(--safe-bottom) + .75rem);
+  padding: .3rem .9rem; background: rgb(255 255 255 / .92); font-size: .85rem;
+}
+.ride-alert {
+  top: calc(var(--bar-h) + .5rem);
+  padding: .75rem 1.25rem; border-radius: 1rem;
+  background: #b91c1c; color: #fff; font-weight: 600; text-align: center;
+  animation: pulse 1s ease-in-out 3;
+}
+@keyframes pulse { 50% { transform: translateX(-50%) scale(1.05); } }
+
+/* ----- Floating buttons ----- */
+.fab-stack {
+  position: fixed; right: 1rem; z-index: 1000;
+  bottom: calc(var(--nav-h) + var(--safe-bottom) + 1rem);
+  display: flex; flex-direction: column; gap: .75rem;
+}
+.fab {
+  width: 56px; height: 56px; border-radius: 50%; border: none;
+  font-size: 1.4rem; box-shadow: 0 3px 8px rgb(0 0 0 / .3);
+}
+.fab-light { background: #fff; color: #1e293b; }
+.fab-danger { background: #dc2626; color: #fff; }
+.fab:active { transform: scale(.95); }
+
+/* ----- Bottom nav ----- */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000;
+  height: calc(var(--nav-h) + var(--safe-bottom)); padding-bottom: var(--safe-bottom);
+  display: flex; background: #fff; border-top: 1px solid #e2e8f0;
+}
+.bottom-nav button {
+  flex: 1; border: none; background: none; color: #475569;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: .72rem; gap: 2px;
+}
+.bottom-nav button i { font-size: 1.3rem; }
+.bottom-nav button.active { color: var(--brand); font-weight: 600; }
+.bottom-nav #btn-ride.active { color: #fff; background: var(--brand); }
+
+/* ----- Bottom sheets (Bootstrap offcanvas) ----- */
+.sheet.offcanvas-bottom { height: auto; max-height: 55vh; border-radius: 1rem 1rem 0 0; z-index: 1100; }
+.sheet.sheet-tall { max-height: 75vh; }
+
+.chip-group { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip-group .btn { border-radius: 999px; font-size: .8rem; }
+
+.category-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+.category-grid .btn { text-align: left; font-size: .85rem; }
+
+.legend { display: grid; gap: .25rem; font-size: .8rem; padding-left: 2.5rem; }
+.legend-swatch { display: inline-block; width: 28px; height: 0; margin-right: .5rem; vertical-align: middle; border-top-width: 4px; }
+
+/* ----- Map markers ----- */
+.hazard-icon, .amenity-icon {
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; color: #fff; border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / .4);
+}
+.hazard-icon.sev-3 { outline: 3px solid rgb(220 38 38 / .45); }
+.amenity-icon { background: #0f766e; font-size: .8rem; }
+.user-dot {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 6px rgb(37 99 235 / .25);
+}
+.route-vertex { background: #1e293b; border: 2px solid #fff; border-radius: 50%; }
+
+/* ----- Route report ----- */
+.score-badge {
+  width: 72px; height: 72px; border-radius: 50%; color: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-weight: 700; flex-shrink: 0;
+}
+.score-badge .grade { font-size: 1.6rem; line-height: 1; }
+.score-badge .score { font-size: .7rem; opacity: .9; }
+
+.leaflet-popup-content { margin: .75rem 1rem; }
+.popup-actions { display: flex; gap: .5rem; margin-top: .5rem; }

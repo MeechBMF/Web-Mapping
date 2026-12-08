@@ -10,7 +10,9 @@ import { START_VIEW } from './config.js';
 import { debounce, hideHint, showHint, toast } from './ui.js';
 
 export function createMap() {
-  const map = L.map('map', { zoomControl: false }).setView(START_VIEW.center, START_VIEW.zoom);
+  // preferCanvas: draw lanes on one <canvas> instead of hundreds of SVG
+  // elements - much lighter on phones.
+  const map = L.map('map', { zoomControl: false, preferCanvas: true }).setView(START_VIEW.center, START_VIEW.zoom);
   L.control.zoom({ position: 'topleft' }).addTo(map);
   L.control.scale({ imperial: false }).addTo(map);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {

@@ -12,7 +12,7 @@
  *
  * Bump VERSION whenever you change the shell files so phones get the update.
  */
-const VERSION = 'v1';
+const VERSION = 'v3';
 const SHELL_CACHE = `cyclesafe-shell-${VERSION}`;
 const TILE_CACHE = 'cyclesafe-tiles';
 const API_CACHE = 'cyclesafe-api';

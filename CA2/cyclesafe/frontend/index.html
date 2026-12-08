@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14532d">
+  <meta name="description" content="Cycle lanes, live hazard reports and cycling amenities on one map.">
+  <title>CycleSafe</title>
+
+  <!-- PWA: the manifest makes the app installable; icons for home screens -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <!-- Third-party CSS from CDNs (also cached by the service worker) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" crossorigin="">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" crossorigin="">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- ===== Top bar ===== -->
+  <header class="app-bar">
+    <div class="brand"><i class="bi bi-bicycle"></i> CycleSafe</div>
+    <span id="net-status" class="badge rounded-pill text-bg-success">Online</span>
+  </header>
+
+  <!-- Contextual banners -->
+  <div id="mode-hint" class="mode-hint d-none" role="status">
+    <span id="mode-hint-text"></span>
+    <button id="mode-hint-cancel" class="btn btn-sm btn-light">Cancel</button>
+  </div>
+  <div id="ride-alert" class="ride-alert d-none" role="alert" aria-live="assertive"></div>
+
+  <!-- ===== The map ===== -->
+  <main id="map" aria-label="Map"></main>
+  <div id="zoom-hint" class="zoom-hint d-none">Zoom in to see cycle lanes</div>
+
+  <!-- Floating action buttons -->
+  <div class="fab-stack">
+    <button id="btn-locate" class="fab fab-light" aria-label="Show my location"><i class="bi bi-crosshair"></i></button>
+    <button id="btn-report" class="fab fab-danger" aria-label="Report a hazard"><i class="bi bi-exclamation-triangle-fill"></i></button>
+  </div>
+
+  <!-- ===== Bottom navigation ===== -->
+  <nav class="bottom-nav">
+    <button data-panel="panel-layers"><i class="bi bi-layers"></i><span>Layers</span></button>
+    <button data-panel="panel-nearby"><i class="bi bi-geo-alt"></i><span>Near me</span></button>
+    <button data-panel="panel-route"><i class="bi bi-signpost-split"></i><span>Route check</span></button>
+    <button id="btn-ride"><i class="bi bi-speedometer2"></i><span>Ride mode</span></button>
+  </nav>
+
+  <!-- ===== Panel: layers & legend ===== -->
+  <div class="offcanvas offcanvas-bottom sheet" tabindex="-1" id="panel-layers" aria-labelledby="layers-title">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title" id="layers-title">Map layers</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+      <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="toggle-lanes" checked><label class="form-check-label" for="toggle-lanes">Cycle lanes</label></div>
+      <div id="lane-legend" class="legend mb-3"></div>
+      <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="toggle-hazards" checked><label class="form-check-label" for="toggle-hazards">Hazard reports</label></div>
+      <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="toggle-amenities" checked><label class="form-check-label" for="toggle-amenities">Amenities</label></div>
+      <div id="amenity-filters" class="chip-group"></div>
+    </div>
+  </div>
+
+  <!-- ===== Panel: report a hazard ===== -->
+  <div class="offcanvas offcanvas-bottom sheet sheet-tall" tabindex="-1" id="panel-report" aria-labelledby="report-title" data-bs-backdrop="false" data-bs-scroll="true">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title" id="report-title">Report a hazard</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+      <form id="report-form" novalidate>
+        <p class="small text-muted mb-2" id="report-location">Location: tap the map</p>
+        <fieldset class="mb-3">
+          <legend class="form-label fs-6">What is it?</legend>
+          <div id="report-categories" class="category-grid"></div>
+        </fieldset>
+        <fieldset class="mb-3">
+          <legend class="form-label fs-6">How bad?</legend>
+          <div id="report-severity" class="btn-group w-100" role="group"></div>
+        </fieldset>
+        <div class="mb-3">
+          <label for="report-description" class="form-label">Details (optional)</label>
+          <textarea id="report-description" class="form-control" rows="2" maxlength="500" placeholder="e.g. Deep pothole in the middle of the lane"></textarea>
+        </div>
+        <button type="submit" class="btn btn-danger w-100" id="report-submit">Submit report</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== Panel: amenities near me ===== -->
+  <div class="offcanvas offcanvas-bottom sheet sheet-tall" tabindex="-1" id="panel-nearby" aria-labelledby="nearby-title">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title" id="nearby-title">Near me</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+      <div id="nearby-kinds" class="chip-group mb-3"></div>
+      <div id="nearby-results" class="list-group"></div>
+    </div>
+  </div>
+
+  <!-- ===== Panel: route safety check ===== -->
+  <div class="offcanvas offcanvas-bottom sheet sheet-tall" tabindex="-1" id="panel-route" aria-labelledby="route-title" data-bs-backdrop="false" data-bs-scroll="true">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title" id="route-title">Route safety check</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+      <p class="small text-muted" id="route-instructions">Tap <strong>Draw route</strong>, then tap the map to add points along your planned ride.</p>
+      <div class="d-flex gap-2 mb-3">
+        <button class="btn btn-success flex-fill" id="route-draw"><i class="bi bi-pencil"></i> Draw route</button>
+        <button class="btn btn-outline-secondary" id="route-undo" aria-label="Undo last point"><i class="bi bi-arrow-counterclockwise"></i></button>
+        <button class="btn btn-outline-secondary" id="route-clear" aria-label="Clear route"><i class="bi bi-trash"></i></button>
+      </div>
+      <button class="btn btn-primary w-100 mb-3" id="route-check" disabled>Check this route</button>
+      <div id="route-result"></div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div class="toast-container position-fixed top-0 start-50 translate-middle-x p-3" id="toasts"></div>
+
+  <!-- Third-party scripts -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin=""></script>
+  <!-- Our code: ES modules, entry point is app.js -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
