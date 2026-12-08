@@ -1,0 +1,8 @@
+Django>=5.2,<5.3                 # LTS release
+djangorestframework>=3.16,<3.17
+djangorestframework-gis>=1.1,<2
+psycopg[binary]>=3.2,<4          # PostgreSQL driver
+gunicorn>=23,<24                 # production web server
+whitenoise>=6.7,<7               # serves admin static files
+django-cors-headers>=4.4,<5      # for a Cordova build calling the API
+requests>=2.32,<3                # Overpass API client

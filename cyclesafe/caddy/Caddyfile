@@ -1,0 +1,22 @@
+# Caddy is the only public entry point. It:
+#  - serves the PWA's static files
+#  - forwards API/admin requests to Django over the internal Docker network
+#  - gets and renews an HTTPS certificate automatically when SITE_ADDRESS
+#    is a real domain name (Let's Encrypt)
+{$SITE_ADDRESS} {
+	encode gzip zstd
+
+	@django path /api/* /admin* /static/*
+	handle @django {
+		reverse_proxy web:8000
+	}
+
+	handle {
+		# The service worker must never be cached by the browser, or users
+		# would get stuck on an old version of the app.
+		header /sw.js Cache-Control "no-cache"
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
