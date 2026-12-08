@@ -1,9 +1,5 @@
 """
-Serializers convert model instances to JSON (and validate incoming JSON).
-
-``GeoFeatureModelSerializer`` from djangorestframework-gis outputs standard
-GeoJSON ``Feature`` / ``FeatureCollection`` objects, which Leaflet's
-``L.geoJSON()`` can draw with no extra conversion.
+Serializers convert model instances to JSON and validate incoming JSON.
 """
 from django.contrib.gis.geos import LineString, Point
 from rest_framework import serializers
@@ -22,9 +18,6 @@ class DistanceMixin(serializers.Serializer):
         return round(distance.m) if distance is not None else None
 
 
-# ---------------------------------------------------------------------------
-# Output (GeoJSON)
-# ---------------------------------------------------------------------------
 class CycleLaneSerializer(GeoFeatureModelSerializer):
     lane_type_label = serializers.CharField(source="get_lane_type_display", read_only=True)
 
@@ -72,9 +65,6 @@ class AmenitySerializer(DistanceMixin, GeoFeatureModelSerializer):
         fields = ["id", "kind", "kind_label", "name", "tags", "distance_m"]
 
 
-# ---------------------------------------------------------------------------
-# Input (validation)
-# ---------------------------------------------------------------------------
 class HazardCreateSerializer(serializers.ModelSerializer):
     """
     What the app POSTs to report a hazard. Using plain ``lat``/``lng`` numbers
@@ -100,7 +90,7 @@ class RouteCheckSerializer(serializers.Serializer):
     """A route as GeoJSON-style coordinates: [[lng, lat], [lng, lat], ...]."""
 
     MAX_POINTS = 300
-    MAX_LENGTH_DEGREES = 1.0  # rough sanity cap (~70-110 km) before any maths
+    MAX_LENGTH_DEGREES = 1.0 
 
     coordinates = serializers.ListField(
         child=serializers.ListField(child=serializers.FloatField(), min_length=2, max_length=2),

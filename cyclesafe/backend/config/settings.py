@@ -1,11 +1,3 @@
-"""
-Django settings for the CycleSafe project.
-
-Every value that differs between your laptop and the cloud (passwords, debug
-mode, host names) is read from environment variables. Docker Compose loads
-them from the `.env` file in the project root, so the code itself never
-contains secrets.
-"""
 import os
 from pathlib import Path
 
@@ -22,14 +14,11 @@ def env_list(name: str, default: str = "") -> list[str]:
     return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
 
 
-# --------------------------------------------------------------------------
-# Core
-# --------------------------------------------------------------------------
 DEBUG = env_bool("DJANGO_DEBUG", False)
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if DEBUG:
-        SECRET_KEY = "dev-only-insecure-key"  # never used in production
+        SECRET_KEY = "dev-only-insecure-key" 
     else:
         raise RuntimeError("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is off")
 
@@ -43,16 +32,16 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "django.contrib.gis",          # GeoDjango: spatial fields, lookups and admin map widgets
-    "rest_framework",              # Django REST Framework: the JSON API
-    "rest_framework_gis",          # DRF add-on that outputs GeoJSON
-    "corsheaders",                 # lets a Cordova build call the API from another origin
-    "cycling",                     # our app
+    "django.contrib.gis",          
+    "rest_framework",              
+    "rest_framework_gis",          
+    "corsheaders",                 
+    "cycling",                     
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "whitenoise.middleware.WhiteNoiseMiddleware",  # serves admin CSS/JS in production
+    "whitenoise.middleware.WhiteNoiseMiddleware",  
     "django.contrib.sessions.middleware.SessionMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -80,47 +69,29 @@ TEMPLATES = [
     },
 ]
 
-# --------------------------------------------------------------------------
-# Database: PostgreSQL + PostGIS (note the special GeoDjango engine)
-# --------------------------------------------------------------------------
+
 DATABASES = {
     "default": {
         "ENGINE": "django.contrib.gis.db.backends.postgis",
         "NAME": os.environ.get("POSTGRES_DB", "cyclesafe"),
         "USER": os.environ.get("POSTGRES_USER", "cyclesafe"),
         "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
-        "HOST": os.environ.get("POSTGRES_HOST", "db"),  # "db" = service name in docker-compose
+        "HOST": os.environ.get("POSTGRES_HOST", "db"),  
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
-        "CONN_MAX_AGE": 60,  # reuse DB connections between requests
+        "CONN_MAX_AGE": 60, 
     }
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# --------------------------------------------------------------------------
-# Spatial settings used by the app
-# --------------------------------------------------------------------------
-# Data is stored in WGS84 (SRID 4326, plain latitude/longitude), which is what
-# GPS, GeoJSON and Leaflet all use. For maths in metres (buffers, lengths) we
-# re-project to a local metric grid. 2157 = Irish Transverse Mercator.
-# Outside Ireland, change it (e.g. 27700 for Great Britain, 3857 anywhere).
 PROJECTED_SRID = int(os.environ.get("PROJECTED_SRID", "2157"))
 
-# Default area the OSM importer downloads: west,south,east,north (Dublin).
 DEFAULT_IMPORT_BBOX = os.environ.get("IMPORT_BBOX", "-6.40,53.28,-6.10,53.43")
 OVERPASS_URL = os.environ.get("OVERPASS_URL", "https://overpass-api.de/api/interpreter")
 
-# --------------------------------------------------------------------------
-# Django REST Framework
-# --------------------------------------------------------------------------
 REST_FRAMEWORK = {
-    # The API is public and anonymous (no logins needed to report a hazard).
-    # We deliberately disable SessionAuthentication: otherwise, if you are
-    # logged in to /admin in the same browser, DRF would demand a CSRF token
-    # on every POST from the app and reports would fail with 403.
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
     "UNAUTHENTICATED_USER": None,
-    # Rate limits stop one person flooding the map with fake reports.
     "DEFAULT_THROTTLE_RATES": {
         "reports": "30/hour",
         "votes": "120/hour",
@@ -128,14 +99,10 @@ REST_FRAMEWORK = {
     },
 }
 
-# CORS: only needed when the front end is served from a different origin
-# (e.g. a Cordova app). Same-origin requests through Caddy don't need it.
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "")
 CORS_URLS_REGEX = r"^/api/.*$"
 
-# --------------------------------------------------------------------------
-# Static files (only the admin's CSS/JS; the PWA is served by Caddy)
-# --------------------------------------------------------------------------
+
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STORAGES = {
@@ -143,10 +110,6 @@ STORAGES = {
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
 
-# --------------------------------------------------------------------------
-# Security behind the Caddy reverse proxy
-# --------------------------------------------------------------------------
-# Caddy terminates HTTPS and tells Django the original scheme via this header.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG

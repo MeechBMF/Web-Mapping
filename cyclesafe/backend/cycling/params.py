@@ -10,13 +10,6 @@ from rest_framework.exceptions import ValidationError
 
 
 def parse_bbox(request, *, max_area_deg2: float, required: bool = True) -> Polygon | None:
-    """
-    Parse ``bbox=west,south,east,north`` (the format Leaflet's
-    ``map.getBounds().toBBoxString()`` produces) into a Polygon.
-
-    ``max_area_deg2`` stops a client asking for a whole country at once:
-    the front end only requests detailed layers when zoomed in.
-    """
     raw = request.query_params.get("bbox")
     if not raw:
         if required:
@@ -36,7 +29,6 @@ def parse_bbox(request, *, max_area_deg2: float, required: bool = True) -> Polyg
 
 
 def parse_point(request) -> Point:
-    """Parse ``lat`` and ``lng`` into a Point (x = longitude, y = latitude)."""
     lat = parse_number(request, "lat", minimum=-90, maximum=90)
     lng = parse_number(request, "lng", minimum=-180, maximum=180)
     return Point(lng, lat, srid=4326)
@@ -58,7 +50,6 @@ def parse_number(request, name, *, default=None, minimum=None, maximum=None, cas
 
 
 def parse_choices(request, name, allowed) -> list[str]:
-    """Parse a comma-separated list like ``kind=drinking_water,bicycle_shop``."""
     raw = request.query_params.get(name, "")
     values = [value for value in raw.split(",") if value]
     invalid = set(values) - set(allowed)

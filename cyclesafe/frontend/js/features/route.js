@@ -1,9 +1,3 @@
-/**
- * Route safety check: draw a route by tapping the map, then ask the server
- * (POST /api/routes/check/) how much of it is on cycle lanes, which hazards
- * are on it, and where you can get water or fix a puncture along the way.
- */
-/* global L */
 import { api } from '../api.js';
 import { enterMode, exitMode, currentMode } from '../map.js';
 import { GRADE_COLOURS } from '../theme.js';
@@ -39,7 +33,6 @@ export function initRoute({ map }) {
   }
 
   function startDrawing() {
-    // Hide the panel so the whole map is free for tapping.
     panels.close('panel-route');
     enterMode(map, {
       name: 'route',
@@ -58,7 +51,6 @@ export function initRoute({ map }) {
     checkButton.disabled = true;
     resultEl.innerHTML = '<div class="text-muted small">Analysing route...</div>';
     try {
-      // GeoJSON order is [longitude, latitude] - the opposite of Leaflet!
       const report = await api.checkRoute(points.map(({ lat, lng }) => [lng, lat]));
       showReport(report);
     } catch (err) {

@@ -1,14 +1,3 @@
-/**
- * Ride mode - live hazard geofencing.
- *
- * While riding we follow the GPS position and, every RIDE_RECHECK_M metres
- * (or RIDE_RECHECK_MS milliseconds), ask PostGIS for active hazards within
- * GEOFENCE_RADIUS_M (an ST_DWithin query). Each *new* hazard triggers:
- *   - a red banner        - phone vibration
- *   - a spoken warning    - a system notification if the app is in the background
- * The Screen Wake Lock API keeps the display on so the map stays visible.
- */
-/* global L */
 import { api } from '../api.js';
 import { GEOFENCE_RADIUS_M, RIDE_RECHECK_M, RIDE_RECHECK_MS } from '../config.js';
 import { formatDistance, toast } from '../ui.js';
@@ -16,7 +5,7 @@ import { formatDistance, toast } from '../ui.js';
 export function initRide({ map, userMarker }) {
   const button = document.getElementById('btn-ride');
   const banner = document.getElementById('ride-alert');
-  const alerted = new Set(); // hazard ids we've already warned about this ride
+  const alerted = new Set(); 
   let watchId = null;
   let wakeLock = null;
   let lastCheck = { latlng: null, time: 0 };
@@ -67,9 +56,9 @@ export function initRide({ map, userMarker }) {
       const nearby = await api.nearbyHazards(latlng.lat, latlng.lng, GEOFENCE_RADIUS_M);
       const fresh = nearby.features.filter((feature) => !alerted.has(feature.id));
       fresh.forEach((feature) => alerted.add(feature.id));
-      if (fresh.length) warn(fresh[0].properties, fresh.length - 1); // results are nearest-first
+      if (fresh.length) warn(fresh[0].properties, fresh.length - 1); 
     } catch (err) {
-      console.warn('Hazard check failed', err); // keep riding; try again next fix
+      console.warn('Hazard check failed', err); 
     }
   }
 
@@ -95,7 +84,6 @@ export function initRide({ map, userMarker }) {
       speechSynthesis.speak(new SpeechSynthesisUtterance(`Caution. ${hazard.category_label}, ${distance} ahead.`));
     }
 
-    // Phones only show notifications from the service worker.
     if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
       navigator.serviceWorker?.ready
         .then((registration) => registration.showNotification('CycleSafe hazard', { body: message, tag: 'hazard' }))
@@ -107,7 +95,7 @@ export function initRide({ map, userMarker }) {
     try {
       wakeLock = await navigator.wakeLock?.request('screen');
     } catch {
-      wakeLock = null; // unsupported or refused - not essential
+      wakeLock = null; 
     }
   }
 

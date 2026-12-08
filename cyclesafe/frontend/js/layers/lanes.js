@@ -33,13 +33,12 @@ export function createLaneLayer(map) {
     if (isStale()) return;
     layer.clearLayers();
     layer.addData(geojson);
-    layer.bringToBack(); // keep lines under the markers
+    layer.bringToBack();
   });
 
   return { layer, refresh };
 }
 
-/** Build the colour key shown in the Layers panel. */
 export function renderLaneLegend(container, laneTypes) {
   container.innerHTML = laneTypes.map(({ value, label }) => {
     const style = LANE_STYLES[value] ?? LANE_STYLES.lane;

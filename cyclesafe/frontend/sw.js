@@ -1,17 +1,3 @@
-/**
- * Service worker: makes CycleSafe work offline and load instantly.
- *
- * It sits between the page and the network and applies a different caching
- * strategy to each kind of request:
- *
- *   App shell (HTML/CSS/JS/CDN libs) -> stale-while-revalidate: instant from
- *                                       cache, quietly updated in background
- *   Map tiles                        -> cache-first, capped at MAX_TILES
- *   API GET requests                 -> network-first, cached copy if offline
- *   API POST requests / admin        -> never cached (straight to network)
- *
- * Bump VERSION whenever you change the shell files so phones get the update.
- */
 const VERSION = 'v3';
 const SHELL_CACHE = `cyclesafe-shell-${VERSION}`;
 const TILE_CACHE = 'cyclesafe-tiles';
@@ -41,12 +27,11 @@ const CDN_FILES = [
   'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css',
 ];
 
-// ---- Install: pre-cache the app shell -------------------------------------
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
     await cache.addAll(SHELL_FILES);
-    // CDN files are cached individually so one slow CDN can't break install.
     await Promise.allSettled(CDN_FILES.map((url) => cache.add(new Request(url, { mode: 'cors' }))));
     await self.skipWaiting();
   })());
@@ -73,7 +58,6 @@ self.addEventListener('fetch', (event) => {
   } else if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) {
     event.respondWith(networkFirst(request, API_CACHE));
   } else if (url.origin === self.location.origin && url.pathname.startsWith('/admin')) {
-    // Let the admin site behave normally.
   } else {
     event.respondWith(staleWhileRevalidate(request, SHELL_CACHE));
   }

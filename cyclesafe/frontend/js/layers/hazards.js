@@ -1,21 +1,16 @@
-/**
- * Hazard layer: crowd-sourced reports with "still there / gone" voting.
- */
-/* global L */
 import { api } from '../api.js';
 import { HAZARD_MIN_ZOOM } from '../config.js';
 import { autoRefresh } from '../map.js';
 import { HAZARD_STYLES } from '../theme.js';
 import { escapeHtml, timeAgo, toast } from '../ui.js';
 
-// Remember which hazards this device already voted on (one vote each).
 const VOTES_KEY = 'cyclesafe:votes';
 const loadVotes = () => JSON.parse(localStorage.getItem(VOTES_KEY) ?? '{}');
 const saveVote = (id, vote) => localStorage.setItem(VOTES_KEY, JSON.stringify({ ...loadVotes(), [id]: vote }));
 
 export function hazardIcon(category, severity = 2) {
   const style = HAZARD_STYLES[category] ?? HAZARD_STYLES.other;
-  const size = 24 + severity * 4; // more severe = bigger marker
+  const size = 24 + severity * 4; 
   return L.divIcon({
     className: '',
     iconSize: [size, size],
@@ -24,7 +19,6 @@ export function hazardIcon(category, severity = 2) {
   });
 }
 
-/** Popup content as a DOM element, so we can attach click handlers safely. */
 function buildPopup(feature, onVote) {
   const p = feature.properties;
   const voted = loadVotes()[feature.id];
@@ -64,7 +58,7 @@ export function createHazardLayer(map) {
       layer.clearLayers();
       return;
     }
-    // Pad the box a little so hazards just off-screen are already loaded.
+
     const geojson = await api.hazards(map.getBounds().pad(0.2).toBBoxString());
     if (isStale()) return;
     layer.clearLayers();

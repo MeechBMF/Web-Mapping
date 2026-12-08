@@ -1,8 +1,3 @@
-/**
- * "Near me": list the closest amenities of one kind, nearest first.
- * The sorting by real distance happens in PostGIS (see AmenityViewSet.nearby).
- */
-/* global L */
 import { api } from '../api.js';
 import { AMENITY_STYLES } from '../theme.js';
 import { escapeHtml, formatDistance, getPosition, panels, toast } from '../ui.js';

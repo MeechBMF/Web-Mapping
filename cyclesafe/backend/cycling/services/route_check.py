@@ -1,26 +1,9 @@
 """
-Route safety check - the "innovation" feature.
+Route safety check 
 
-Given a route the cyclist has drawn on the map, we answer:
-
-1. How long is it?
-2. What percentage of it runs on (or right beside) cycle infrastructure?
-3. Which active hazards lie on it, and how far along the route is each one?
-4. Which useful amenities (water, repair stands, pumps, shops) are nearby?
-5. An overall 0-100 safety score with a letter grade.
-
-How the work is split between PostGIS and Python
-------------------------------------------------
 PostGIS does the *searching*: ``dwithin`` (ST_DWithin) uses the spatial
 index to pick, out of thousands of rows, only the lanes/hazards/amenities
-close to the route. That is the expensive part and the database is built
-for it.
-
-GEOS (the geometry engine Django ships with - the same C library PostGIS
-uses internally) then does the *measuring* on those few results:
-buffering the nearby lanes (ST_Buffer), intersecting them with the route
-and measuring lengths. To measure in metres we first re-project from
-lat/lng (SRID 4326) into Irish Transverse Mercator (SRID 2157).
+close to the route. 
 """
 from __future__ import annotations
 
@@ -32,15 +15,9 @@ from django.contrib.gis.measure import D
 
 from cycling.models import ROUTE_AMENITY_KINDS, Amenity, CycleLane, Hazard
 
-# A route point closer than this to a lane counts as "on the lane".
-# 15 m allows for GPS/drawing error and for lanes mapped as separate ways
-# running beside the road centreline.
 LANE_BUFFER_M = 15
-# Hazards this close to the route are reported as "on your route".
 HAZARD_BUFFER_M = 40
-# Amenities this close to the route are worth a small detour.
 AMENITY_BUFFER_M = 150
-# Each point of hazard severity costs this many score points (max penalty 40).
 HAZARD_PENALTY_PER_SEVERITY = 5
 MAX_HAZARD_PENALTY = 40
 
@@ -71,15 +48,13 @@ def lane_coverage_ratio(route: LineString, route_m: LineString) -> float:
     ]
     if not buffers or route_m.length == 0:
         return 0.0
-    # Merge all lane buffers into one shape, then keep only the part of the
-    # route that falls inside it.
     lane_zone = GeometryCollection(*buffers, srid=settings.PROJECTED_SRID).unary_union
     covered_m = route_m.intersection(lane_zone).length
     return min(1.0, covered_m / route_m.length)
 
 
 def check_route(route: LineString) -> RouteReport:
-    """Build a full safety report for ``route`` (a LineString in SRID 4326)."""
+    """Build a full safety report for ``route`` """
     route_m = route.transform(settings.PROJECTED_SRID, clone=True)
     coverage = lane_coverage_ratio(route, route_m)
 

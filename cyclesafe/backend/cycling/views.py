@@ -15,10 +15,6 @@ Endpoint summary (all under /api/):
     GET  amenities/?bbox=&kind=      amenities in the visible map area
     GET  amenities/nearby/?lat=&lng= closest amenities, nearest first
     POST routes/check/               safety report for a drawn route
-
-All spatial filtering happens in PostGIS through GeoDjango lookups
-(``dwithin`` -> ST_DWithin, ``intersects`` -> ST_Intersects) and the
-``Distance`` function (ST_Distance), so the spatial indexes do the work.
 """
 from django.contrib.gis.db.models.functions import Distance
 from django.contrib.gis.measure import D
@@ -42,8 +38,6 @@ from .serializers import (
 )
 from .services.route_check import check_route
 
-# Largest map area (in square degrees) each layer may request in one go.
-# 0.06 deg2 is roughly 20 km x 13 km at Dublin's latitude.
 MAX_LANE_BBOX = 0.06
 MAX_AMENITY_BBOX = 0.06
 MAX_HAZARD_BBOX = 2.0
@@ -55,7 +49,6 @@ def choices_payload(choices_class):
 
 
 class MetaView(APIView):
-    """Single source of truth for labels, so the front end never hard-codes them."""
 
     def get(self, request):
         return Response(
@@ -83,7 +76,7 @@ class HealthView(APIView):
 class CycleLaneViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = CycleLaneSerializer
     queryset = CycleLane.objects.all()
-    pagination_class = None  # bounded by the bbox instead
+    pagination_class = None 
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -112,8 +105,6 @@ class HazardViewSet(
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Hazards can be created and voted on, but not edited or deleted by the
-    public - moderation happens in the Django admin."""
 
     queryset = Hazard.objects.select_related("nearest_lane")
     serializer_class = HazardSerializer
@@ -135,7 +126,6 @@ class HazardViewSet(
         return HazardCreateSerializer if self.action == "create" else HazardSerializer
 
     def get_throttles(self):
-        # Rate-limit only the actions that write data.
         scopes = {"create": "reports", "confirm": "votes", "dismiss": "votes"}
         self.throttle_scope = scopes.get(self.action)
         return [ScopedRateThrottle()] if self.throttle_scope else []
@@ -144,7 +134,6 @@ class HazardViewSet(
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         hazard = serializer.save()
-        # Reply with the full GeoJSON feature, not just the input fields.
         return Response(HazardSerializer(hazard).data, status=status.HTTP_201_CREATED)
 
     @action(detail=False)

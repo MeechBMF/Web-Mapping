@@ -1,16 +1,5 @@
 """
 Management command: download cycle lanes and amenities from OpenStreetMap.
-
-Usage (inside the web container):
-
-    python manage.py import_osm                      # default area (Dublin)
-    python manage.py import_osm --bbox=-6.3,53.3,-6.2,53.4
-    python manage.py import_osm --only=amenities
-    python manage.py import_osm --if-empty           # skip if data already loaded
-
-Re-running is safe: ``bulk_create(update_conflicts=True)`` performs an
-"upsert" (INSERT ... ON CONFLICT DO UPDATE), so existing rows are updated
-instead of duplicated - in a handful of queries rather than one per row.
 """
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError

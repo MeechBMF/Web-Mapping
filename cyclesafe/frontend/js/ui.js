@@ -1,13 +1,3 @@
-/**
- * Small, reusable UI helpers: toasts, panels, banners, formatting and
- * geolocation. Nothing in here knows about hazards or lanes.
- */
-/* global bootstrap */
-
-/**
- * Escape text before putting it into HTML. Hazard descriptions are typed by
- * the public, so inserting them raw would allow script injection (XSS).
- */
 export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
@@ -28,13 +18,13 @@ export function toast(message, variant = 'dark', delay = 3500) {
   new bootstrap.Toast(element, { delay }).show();
 }
 
-/** Open / close the bottom-sheet panels (Bootstrap "offcanvas"). */
+
 export const panels = {
   open: (id) => bootstrap.Offcanvas.getOrCreateInstance(document.getElementById(id)).show(),
   close: (id) => bootstrap.Offcanvas.getOrCreateInstance(document.getElementById(id)).hide(),
 };
 
-/** The dark banner at the top used while picking points on the map. */
+
 export function showHint(text, { buttonLabel = 'Cancel', onButton } = {}) {
   const hint = document.getElementById('mode-hint');
   const button = document.getElementById('mode-hint-cancel');
@@ -71,7 +61,6 @@ export function debounce(fn, ms) {
   };
 }
 
-/** Promise wrapper around the callback-based Geolocation API. */
 export function getPosition(options = { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }) {
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) {

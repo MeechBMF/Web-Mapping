@@ -1,23 +1,3 @@
-"""
-Database models for CycleSafe.
-
-Three tables, each with a spatial column:
-
-* CycleLane  - LineString geometries imported from OpenStreetMap
-* Hazard     - Point geometries reported by cyclists (crowd-sourced)
-* Amenity    - Point geometries for bike parking, repair stands, water etc.
-
-Design note - geometry vs geography
------------------------------------
-All spatial fields use ``geography=True``. With the plain *geometry* type,
-PostGIS measures in the units of the coordinate system - for lat/lng that
-means *degrees*, which are useless for "within 200 m". The *geography* type
-measures on the curved surface of the Earth in *metres*, so queries such as
-``filter(location__dwithin=(point, D(m=200)))`` read exactly like the
-question we are asking. GeoDjango also creates a GiST spatial index on every
-spatial field by default (``spatial_index=True``), which is what makes those
-queries fast.
-"""
 from datetime import timedelta
 
 from django.contrib.gis.db import models
@@ -29,18 +9,8 @@ from django.db.models.functions import Greatest
 from django.utils import timezone
 
 
-# ---------------------------------------------------------------------------
-# Cycle lanes
-# ---------------------------------------------------------------------------
 class CycleLaneQuerySet(models.QuerySet):
     def nearest_to(self, point: Point, max_distance_m: float):
-        """
-        Return the closest lane to ``point`` (or None) within ``max_distance_m``.
-
-        ``dwithin`` first narrows the search using the spatial index
-        (PostGIS ST_DWithin), then we sort only those few candidates by their
-        exact distance. The returned lane carries a ``distance`` attribute.
-        """
         return (
             self.filter(geom__dwithin=(point, D(m=max_distance_m)))
             .annotate(distance=Distance("geom", point))
@@ -72,9 +42,6 @@ class CycleLane(models.Model):
         return self.name or f"{self.get_lane_type_display()} (OSM {self.osm_id})"
 
 
-# ---------------------------------------------------------------------------
-# Hazards
-# ---------------------------------------------------------------------------
 class HazardQuerySet(models.QuerySet):
     def active(self):
         """Hazards that are neither resolved nor expired."""
@@ -106,8 +73,6 @@ class Hazard(models.Model):
         MEDIUM = 2, "Moderate"
         HIGH = 3, "Severe"
 
-    # Different hazards stay relevant for different lengths of time: a car
-    # parked in a lane is gone in hours, a pothole can last for months.
     LIFETIMES = {
         Category.POTHOLE: timedelta(days=60),
         Category.GLASS: timedelta(days=3),
@@ -118,9 +83,7 @@ class Hazard(models.Model):
         Category.JUNCTION: timedelta(days=365),
         Category.OTHER: timedelta(days=7),
     }
-    # How far from a lane a report can be and still be linked to it.
     LANE_SNAP_DISTANCE_M = 30
-    # Number of "it's gone" votes (that outnumber confirmations) to resolve it.
     DISMISSALS_TO_RESOLVE = 3
 
     category = models.CharField(max_length=20, choices=Category.choices)
@@ -155,8 +118,6 @@ class Hazard(models.Model):
         return self.LIFETIMES.get(self.category, timedelta(days=7))
 
     def save(self, *args, **kwargs):
-        # Work out the expiry date and the lane the hazard sits on, once,
-        # when it is first created.
         if self._state.adding:
             if self.expires_at is None:
                 self.expires_at = timezone.now() + self.lifetime
@@ -165,10 +126,6 @@ class Hazard(models.Model):
                     self.location, self.LANE_SNAP_DISTANCE_M
                 )
         super().save(*args, **kwargs)
-
-    # -- crowd-sourced verification ----------------------------------------
-    # F() expressions make the database do "+1" itself, so two people voting
-    # at the same moment can't overwrite each other's vote (a race condition).
 
     def confirm(self):
         """Someone saw it too: count the vote and extend its life."""
@@ -190,9 +147,6 @@ class Hazard(models.Model):
         self.refresh_from_db()
 
 
-# ---------------------------------------------------------------------------
-# Amenities
-# ---------------------------------------------------------------------------
 class Amenity(models.Model):
     class Kind(models.TextChoices):
         PARKING = "bicycle_parking", "Bike parking"
@@ -202,7 +156,7 @@ class Amenity(models.Model):
         WATER = "drinking_water", "Drinking water"
         AIR = "compressed_air", "Air pump"
 
-    osm_type = models.CharField(max_length=8)  # node / way / relation
+    osm_type = models.CharField(max_length=8) 
     osm_id = models.BigIntegerField()
     kind = models.CharField(max_length=30, choices=Kind.choices, db_index=True)
     name = models.CharField(max_length=200, blank=True)
@@ -213,15 +167,12 @@ class Amenity(models.Model):
         verbose_name_plural = "amenities"
         ordering = ["kind", "name"]
         constraints = [
-            # Node 123 and way 123 are different OSM objects, so the pair is unique.
             models.UniqueConstraint(fields=["osm_type", "osm_id"], name="unique_osm_element"),
         ]
 
     def __str__(self):
         return self.name or self.get_kind_display()
 
-
-# Kinds that are useful to know about along a planned route.
 ROUTE_AMENITY_KINDS = [
     Amenity.Kind.REPAIR,
     Amenity.Kind.WATER,

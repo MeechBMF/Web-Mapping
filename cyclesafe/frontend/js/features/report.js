@@ -1,9 +1,3 @@
-/**
- * "Report a hazard" flow:
- *   1. tap the red button  ->  2. tap the map (or use GPS)  ->
- *   3. fill in the form    ->  4. POST to /api/hazards/ (or queue offline)
- */
-/* global L */
 import { api } from '../api.js';
 import { enterMode, exitMode } from '../map.js';
 import { HAZARD_STYLES } from '../theme.js';
@@ -18,7 +12,6 @@ export function initReport({ map, meta, hazards, userMarker }) {
   let marker = null;
   let submitted = false;
 
-  // Build the category and severity choices from the API's metadata.
   document.getElementById('report-categories').innerHTML = meta.hazard_categories.map(({ value, label }, i) => `
     <input type="radio" class="btn-check" name="category" id="cat-${value}" value="${value}" ${i === 0 ? 'checked' : ''}>
     <label class="btn btn-outline-secondary" for="cat-${value}">
@@ -38,7 +31,6 @@ export function initReport({ map, meta, hazards, userMarker }) {
     describeLocation(latlng);
   }
 
-  /** Open the form and shift the map so the marker isn't hidden behind it. */
   function openForm(latlng) {
     placeMarker(latlng);
     map.setView(latlng, Math.max(map.getZoom(), 17), { animate: false });
@@ -56,7 +48,6 @@ export function initReport({ map, meta, hazards, userMarker }) {
     marker = null;
   }
 
-  /** Entry point: the red button. */
   function start() {
     submitted = false;
     enterMode(map, {
@@ -67,7 +58,7 @@ export function initReport({ map, meta, hazards, userMarker }) {
         openForm(event.latlng);
       },
     });
-    // If we already know where the user is, offer that spot straight away.
+
     if (userMarker.latlng) {
       exitMode(map);
       openForm(userMarker.latlng);
@@ -78,7 +69,6 @@ export function initReport({ map, meta, hazards, userMarker }) {
     }
   }
 
-  // Changing the category updates the preview marker's icon.
   form.addEventListener('change', (event) => {
     if (event.target.name === 'category' && marker) marker.setIcon(hazardIcon(event.target.value, 3));
   });
@@ -123,13 +113,11 @@ export function initReport({ map, meta, hazards, userMarker }) {
     panels.close('panel-report');
   }
 
-  // Closing the panel without submitting cancels the report.
   panelEl.addEventListener('hidden.bs.offcanvas', () => {
     removeMarker();
     if (!submitted) locationText.textContent = 'Location: tap the map';
   });
 
-  // Send any reports queued while offline.
   async function sendQueued() {
     if (!pendingCount()) return;
     const sent = await flush(api.reportHazard);

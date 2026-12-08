@@ -1,10 +1,3 @@
-/**
- * Thin client for the Django REST API.
- *
- * Every function returns a Promise (use with `await`). Errors are thrown as
- * ApiError so callers can tell "the server said no" (status 4xx/5xx) from
- * "we couldn't reach the server at all" (status 0 - offline or timed out).
- */
 import { API_BASE } from './config.js';
 
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -22,11 +15,9 @@ export class ApiError extends Error {
   }
 }
 
-/** Pull a readable message out of a DRF error response. */
 function errorMessage(body, status) {
   if (!body) return `Request failed (${status})`;
   if (typeof body.detail === 'string') return body.detail;
-  // Validation errors look like {"field": ["message", ...]}
   const [field, messages] = Object.entries(body)[0] ?? [];
   const message = Array.isArray(messages) ? messages[0] : messages;
   return field ? `${field}: ${message}` : `Request failed (${status})`;
@@ -38,7 +29,6 @@ async function request(path, { method = 'GET', params, body, timeout = DEFAULT_T
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, value);
   }
 
-  // AbortController lets us give up on slow requests instead of hanging.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   let response;

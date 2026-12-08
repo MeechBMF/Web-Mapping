@@ -1,7 +1,7 @@
 """
-Tests for CycleSafe. Run them inside Docker with:
+Tests for CycleSafe. Ran with:
 
-    docker compose exec web python manage.py test
+docker compose exec web python manage.py test
 
 Django creates a throw-away PostGIS test database, so these exercise the
 real spatial queries. Distances used below, at Dublin's latitude:
@@ -56,11 +56,11 @@ class HazardModelTests(TestCase):
         self.lane = make_lane()
 
     def test_hazard_snaps_to_lane_within_30m(self):
-        hazard = make_hazard(-6.2550, 53.3401)  # ~11 m from the lane
+        hazard = make_hazard(-6.2550, 53.3401) 
         self.assertEqual(hazard.nearest_lane, self.lane)
 
     def test_hazard_far_from_lane_is_not_snapped(self):
-        hazard = make_hazard(-6.2550, 53.3410)  # ~110 m away
+        hazard = make_hazard(-6.2550, 53.3410) 
         self.assertIsNone(hazard.nearest_lane)
 
     def test_expiry_depends_on_category(self):
@@ -105,8 +105,8 @@ class RouteCheckTests(TestCase):
         self.assertEqual(report.grade, "E")
 
     def test_hazards_on_route_are_ordered_and_penalised(self):
-        make_hazard(-6.2520, 53.3400, severity=3)  # near the end
-        make_hazard(-6.2590, 53.3400, severity=1)  # near the start
+        make_hazard(-6.2520, 53.3400, severity=3)  
+        make_hazard(-6.2590, 53.3400, severity=1)  
         report = check_route(LineString(LANE_START, LANE_END, srid=4326))
         self.assertEqual([h.severity for h in report.hazards], [1, 3])
         self.assertLess(report.hazards[0].distance_along_m, report.hazards[1].distance_along_m)

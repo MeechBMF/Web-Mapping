@@ -1,6 +1,3 @@
-# Initial schema for CycleSafe.
-# Creates the three spatial tables. GeoDjango adds a GiST spatial index to
-# each geography column automatically (spatial_index defaults to True).
 import django.contrib.gis.db.models.fields
 import django.db.models.deletion
 from django.db import migrations, models

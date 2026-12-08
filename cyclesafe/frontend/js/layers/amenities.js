@@ -1,8 +1,3 @@
-/**
- * Amenity layer: bike parking, repair stations, water, shops...
- * Uses Leaflet.markercluster because Dublin has thousands of bike stands.
- */
-/* global L */
 import { api } from '../api.js';
 import { AMENITY_MIN_ZOOM } from '../config.js';
 import { autoRefresh, bboxOf } from '../map.js';
@@ -18,7 +13,6 @@ export function amenityIcon(kind) {
   });
 }
 
-/** Popup HTML for an amenity GeoJSON feature (also used by "Near me"). */
 export function amenityPopup(feature) {
   const { name, kind_label: kindLabel, tags = {}, distance_m: distance } = feature.properties;
   const [lng, lat] = feature.geometry.coordinates;
@@ -28,7 +22,6 @@ export function amenityPopup(feature) {
     tags.opening_hours && `Open: ${escapeHtml(tags.opening_hours)}`,
     distance != null && `${formatDistance(distance)} away`,
   ].filter(Boolean);
-  // OpenStreetMap's own bike routing (OSRM) for directions.
   const directions = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_bike&route=%3B${lat}%2C${lng}`;
   return `
     <strong>${escapeHtml(name || kindLabel)}</strong><br>
@@ -38,7 +31,7 @@ export function amenityPopup(feature) {
 }
 
 export function createAmenityLayer(map) {
-  let enabledKinds = null; // null = show every kind; [] = show none
+  let enabledKinds = null;
   const cluster = L.markerClusterGroup({ disableClusteringAtZoom: 18, showCoverageOnHover: false }).addTo(map);
 
   const refresh = autoRefresh(map, async (isStale) => {

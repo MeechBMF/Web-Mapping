@@ -1,12 +1,6 @@
 """
 Client for the OpenStreetMap Overpass API.
 
-Overpass is a read-only query service for OSM data. We use it to download
-cycle lanes and cycling amenities for an area *once* (via the ``import_osm``
-management command) and store them in PostGIS. The app then serves
-everything from our own database, which is fast and keeps working even if
-Overpass is busy on demo day.
-
 Bounding boxes in this project are always ``(west, south, east, north)``,
 the same order as GeoJSON and Leaflet's ``toBBoxString()``. Overpass expects
 ``(south, west, north, east)``, so we convert in exactly one place:
@@ -49,9 +43,6 @@ def _run_query(query: str) -> list[dict]:
     return response.json().get("elements", [])
 
 
-# ---------------------------------------------------------------------------
-# Cycle lanes
-# ---------------------------------------------------------------------------
 LANE_QUERY = """
 [out:json][timeout:180];
 (
@@ -84,8 +75,6 @@ def classify_lane(tags: dict) -> str | None:
     if highway in {"path", "footway", "bridleway"}:
         return CycleLane.LaneType.PATH
 
-    # A road with cycling infrastructure on it: take the best facility
-    # found on any side (a track beats a lane beats a shared bus lane).
     found = {
         _CYCLEWAY_VALUE_TO_TYPE.get(tags.get(key))
         for key in ("cycleway", "cycleway:both", "cycleway:left", "cycleway:right")
@@ -116,9 +105,6 @@ def fetch_cycle_lanes(bbox: BBox) -> list[CycleLane]:
     return list(lanes.values())
 
 
-# ---------------------------------------------------------------------------
-# Amenities
-# ---------------------------------------------------------------------------
 AMENITY_QUERY = """
 [out:json][timeout:180];
 (
@@ -147,7 +133,6 @@ class _LatLng:
 
 
 def _element_position(element: dict) -> _LatLng | None:
-    """Nodes have lat/lon; ways and relations come with a computed centre."""
     if "lat" in element:
         return _LatLng(element["lat"], element["lon"])
     if "center" in element:
@@ -156,7 +141,6 @@ def _element_position(element: dict) -> _LatLng | None:
 
 
 def fetch_amenities(bbox: BBox) -> list[Amenity]:
-    """Download cycling amenities in ``bbox`` as unsaved Amenity objects."""
     elements = _run_query(AMENITY_QUERY.format(bbox=_overpass_bbox(bbox)))
     amenities: dict[tuple[str, int], Amenity] = {}
     for element in elements:
