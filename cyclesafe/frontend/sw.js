@@ -37,7 +37,6 @@ self.addEventListener('install', (event) => {
   })());
 });
 
-// ---- Activate: delete caches from old versions ----------------------------
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keep = [SHELL_CACHE, TILE_CACHE, API_CACHE];
@@ -47,10 +46,9 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
-// ---- Fetch: route each request to a strategy ------------------------------
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return; // POSTs always go to the network
+  if (request.method !== 'GET') return; 
 
   const url = new URL(request.url);
   if (url.hostname === 'tile.openstreetmap.org') {
@@ -100,7 +98,6 @@ async function staleWhileRevalidate(request, cacheName) {
   return cached ?? network;
 }
 
-/** Delete the oldest entries so the tile cache can't grow forever. */
 async function trimCache(cache, maxEntries) {
   const keys = await cache.keys();
   await Promise.all(keys.slice(0, Math.max(0, keys.length - maxEntries)).map((key) => cache.delete(key)));

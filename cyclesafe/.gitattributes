@@ -1,4 +1,2 @@
-# Shell scripts must keep Linux line endings even when edited on Windows,
-# otherwise the container fails with "entrypoint.sh: not found".
 *.sh text eol=lf
 Caddyfile text eol=lf

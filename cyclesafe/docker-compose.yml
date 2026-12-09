@@ -1,25 +1,12 @@
-# CycleSafe: three containers on one private Docker network.
-#
-#   browser --HTTPS--> caddy --+-- /api, /admin, /static --> web (Django + Gunicorn) --> db (PostGIS)
-#                              +-- everything else --------> the PWA files in ./frontend
-#
-# Only Caddy is reachable from outside. Django and the database are only
-# reachable by service name ("web", "db") on the internal network.
-#
-# Start everything:   docker compose up -d --build
-# Follow the logs:    docker compose logs -f web
-
 services:
   db:
     image: postgis/postgis:16-3.4
-    # Apple Silicon (M1/M2/M3) Macs: uncomment if the image fails to start.
-    # platform: linux/amd64
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - pgdata:/var/lib/postgresql/data   # data survives container restarts
+      - pgdata:/var/lib/postgresql/data   
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -34,9 +21,9 @@ services:
       POSTGRES_HOST: db
     depends_on:
       db:
-        condition: service_healthy   # don't start Django until PostGIS is ready
+        condition: service_healthy   
     expose:
-      - "8000"                         # internal only - Caddy talks to it
+      - "8000"                         
     restart: unless-stopped
 
   caddy:
@@ -45,15 +32,10 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      # ":80" for local development (plain HTTP on http://localhost).
-      # In the cloud, set SITE_ADDRESS in .env to your domain name and Caddy
-      # fetches a free HTTPS certificate automatically (needed for the PWA,
-      # geolocation and service worker to work on a phone).
-      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./frontend:/srv:ro
-      - caddy_data:/data                # HTTPS certificates
+      - caddy_data:/data                
     depends_on:
       - web
     restart: unless-stopped
